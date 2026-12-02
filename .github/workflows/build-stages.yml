@@ -1,0 +1,179 @@
+name: Gerar etapas a pé
+on:
+  workflow_dispatch:
+    inputs:
+      grupos:
+        description: 'Grupos a calcular, separados por vírgula (iberia,franca,...,leste-grecia,ilhas-atlanticas,africa-norte,africa-oeste,africa-centro-leste,africa-sul,asia-medio-oriente-a,asia-medio-oriente-b,asia-central,asia-sul-a,asia-india,asia-sudeste-a,asia-sudeste-b,asia-coreias-taiwan,asia-japao,asia-china-leste,asia-china-oeste,asia-indonesia,oceania-a,oceania-b,ilhas-pacifico-stp,caraibas-leste,russia-oeste,russia-leste,extra-norte,us-nordeste-centro,us-sul,us-oeste,canada,mexico-caraibas,brasil,america-sul) ou "todos"'
+        default: 'todos'
+      max_km:
+        description: 'Distância máxima de cada etapa em km (150 por omissão; 300 para zonas esparsas como o Norte)'
+        default: '150'
+      forcar:
+        description: 'Países (códigos) a calcular só pelo servidor de demonstração, sem construir o Valhalla (ex.: CN HK MO)'
+        type: string
+        default: ''
+      barco_max_km:
+        description: 'Aceitar como etapa a pé travessias de barco até X km (rio, baía) onde não há ponte para peões; 0 = não aceitar'
+        default: '0'
+      fronteiras:
+        description: 'Calcular no fim as ligações entre grupos (servidor de demonstração)'
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency: etapas
+env:
+  TODOS: "MA DZ TN LY EG MR SN GM GW GN SL LR CI GH TG BJ NG BF ML NE CV CM TD CF GA GQ CG CD AO SD SS ET ER DJ SO KE UG RW BI TZ ZM MW MZ ZW BW NA ZA LS SZ MG MU KM SC PT ES AD FR MC BE NL LU CH LI AT DE IT SI HR BA RS ME AL MK XK MT GB IE PL CZ SK HU RO BG DK SE NO FI EE LV LT UA BY MD GR CY TR GE AM AZ IL PS LB SY JO IQ IR SA AE QA BH KW OM YE KZ UZ TM KG TJ AF MN PK BD NP LK BT MV IN TH VN KH LA MM MY SG BN PH TL KR KP TW JP CN HK MO ID AU NZ PG FJ SB VU NC PF WS TO RU IS FO GL US CA MX GT BZ SV HN NI CR PA CU HT DO JM BS BR AR CL UY PY BO PE EC CO VE GY SR KI MH FM NR PW TV ST AG BB DM GD KN LC VC TT"
+jobs:
+  grupo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - { nome: iberia,           paises: "PT ES AD",                          regioes: "europe/portugal europe/spain europe/andorra" }
+          - { nome: franca,           paises: "FR MC",                             regioes: "europe/france europe/monaco" }
+          - { nome: benelux-alpes,    paises: "BE NL LU CH LI AT",                 regioes: "europe/belgium europe/netherlands europe/luxembourg europe/switzerland europe/liechtenstein europe/austria" }
+          - { nome: alemanha,         paises: "DE",                                regioes: "europe/germany" }
+          - { nome: italia-balcas,    paises: "IT SI HR BA RS ME AL MK XK MT",     regioes: "europe/italy europe/slovenia europe/croatia europe/bosnia-herzegovina europe/serbia europe/montenegro europe/albania europe/macedonia europe/kosovo europe/malta" }
+          - { nome: uk-irlanda,       paises: "GB IE",                             regioes: "europe/great-britain europe/ireland-and-northern-ireland" }
+          - { nome: centro-leste,     paises: "PL CZ SK HU RO BG",                 regioes: "europe/poland europe/czech-republic europe/slovakia europe/hungary europe/romania europe/bulgaria" }
+          - { nome: nordicos-balticos, paises: "DK SE NO FI EE LV LT",             regioes: "europe/denmark europe/sweden europe/norway europe/finland europe/estonia europe/latvia europe/lithuania" }
+          - { nome: leste-grecia,     paises: "UA BY MD GR CY",                    regioes: "europe/ukraine europe/belarus europe/moldova europe/greece europe/cyprus" }
+          - { nome: ilhas-atlanticas, paises: "PT ES",                         regioes: "europe/azores africa/canary-islands" }
+          - { nome: africa-norte,     paises: "MA DZ TN LY EG MR",                regioes: "africa/morocco africa/algeria africa/tunisia africa/libya africa/egypt africa/mauritania" }
+          - { nome: africa-oeste,     paises: "SN GM GW GN SL LR CI GH TG BJ NG BF ML NE CV", regioes: "africa/senegal-and-gambia africa/guinea-bissau africa/guinea africa/sierra-leone africa/liberia africa/ivory-coast africa/ghana africa/togo africa/benin africa/nigeria africa/burkina-faso africa/mali africa/niger africa/cape-verde" }
+          - { nome: africa-centro-leste, paises: "CM TD CF GA GQ CG CD AO SD SS ET ER DJ SO KE UG RW BI TZ", regioes: "africa/cameroon africa/chad africa/central-african-republic africa/gabon africa/equatorial-guinea africa/congo-brazzaville africa/congo-democratic-republic africa/angola africa/sudan africa/south-sudan africa/ethiopia africa/eritrea africa/djibouti africa/somalia africa/kenya africa/uganda africa/rwanda africa/burundi africa/tanzania" }
+          - { nome: africa-sul,       paises: "ZM MW MZ ZW BW NA ZA LS SZ MG MU KM SC", regioes: "africa/zambia africa/malawi africa/mozambique africa/zimbabwe africa/botswana africa/namibia africa/south-africa-and-lesotho africa/swaziland africa/madagascar africa/mauritius africa/comores africa/seychelles" }
+          - { nome: asia-medio-oriente-a, paises: "TR GE AM AZ IL PS LB SY JO", regioes: "europe/turkey europe/georgia asia/armenia asia/azerbaijan asia/israel-and-palestine asia/lebanon asia/syria asia/jordan" }
+          - { nome: asia-medio-oriente-b, paises: "IQ IR SA AE QA BH KW OM YE KZ UZ TM KG TJ AF MN PK BD NP LK BT MV IN TH VN KH LA MM MY SG BN PH TL", regioes: "asia/iraq asia/iran asia/gcc-states asia/yemen" }
+          - { nome: asia-central, paises: "KZ UZ TM KG TJ AF MN PK BD NP LK BT MV IN TH VN KH LA MM MY SG BN PH TL", regioes: "asia/kazakhstan asia/uzbekistan asia/turkmenistan asia/kyrgyzstan asia/tajikistan asia/afghanistan asia/mongolia" }
+          - { nome: asia-sul-a, paises: "PK BD NP LK BT MV", regioes: "asia/pakistan asia/bangladesh asia/nepal asia/sri-lanka asia/bhutan asia/maldives" }
+          - { nome: asia-india, paises: "IN", regioes: "asia/india/central-zone asia/india/eastern-zone asia/india/north-eastern-zone asia/india/northern-zone asia/india/southern-zone asia/india/western-zone" }
+          - { nome: asia-sudeste-a, paises: "TH VN KH LA MM", regioes: "asia/thailand asia/vietnam asia/cambodia asia/laos asia/myanmar" }
+          - { nome: asia-sudeste-b, paises: "MY SG BN PH TL", regioes: "asia/malaysia-singapore-brunei asia/philippines asia/east-timor" }
+          - { nome: asia-coreias-taiwan, paises: "KR KP TW", regioes: "asia/south-korea asia/north-korea asia/taiwan" }
+          - { nome: asia-japao, paises: "JP", regioes: "asia/japan/hokkaido asia/japan/tohoku asia/japan/kanto asia/japan/chubu asia/japan/kansai asia/japan/chugoku asia/japan/shikoku asia/japan/kyushu" }
+          - { nome: asia-china-leste, paises: "CN HK MO", regioes: "asia/china/beijing asia/china/tianjin asia/china/hebei asia/china/shandong asia/china/jiangsu asia/china/shanghai asia/china/zhejiang asia/china/anhui asia/china/fujian asia/china/jiangxi asia/china/henan asia/china/hubei asia/china/hunan asia/china/shanxi asia/china/shaanxi asia/china/liaoning asia/china/jilin asia/china/heilongjiang" }
+          - { nome: asia-china-oeste, paises: "CN HK MO", regioes: "asia/china/sichuan asia/china/chongqing asia/china/guizhou asia/china/yunnan asia/china/guangxi asia/china/hainan asia/china/gansu asia/china/ningxia asia/china/qinghai asia/china/tibet asia/china/xinjiang asia/china/inner-mongolia" }
+          - { nome: asia-indonesia, paises: "ID", regioes: "asia/indonesia/java asia/indonesia/sumatra asia/indonesia/nusa-tenggara asia/indonesia/sulawesi asia/indonesia/kalimantan asia/indonesia/papua asia/indonesia/maluku" }
+          - { nome: oceania-a, paises: "AU NZ", regioes: "australia-oceania/australia australia-oceania/new-zealand" }
+          - { nome: oceania-b, paises: "PG FJ SB VU NC PF WS TO", regioes: "australia-oceania/papua-new-guinea australia-oceania/fiji australia-oceania/solomon-islands australia-oceania/vanuatu australia-oceania/new-caledonia australia-oceania/polynesie-francaise australia-oceania/samoa australia-oceania/tonga" }
+          - { nome: russia-oeste, paises: "RU", regioes: "russia/northwestern-fed-district russia/central-fed-district russia/volga-fed-district russia/south-fed-district russia/north-caucasus-fed-district russia/crimean-fed-district" }
+          - { nome: russia-leste, paises: "RU", regioes: "russia/ural-fed-district russia/siberian-fed-district russia/far-eastern-fed-district" }
+          - { nome: extra-norte, paises: "IS FO GL", regioes: "europe/iceland europe/faroe-islands north-america/greenland" }
+          - { nome: us-nordeste-centro, paises: "US", regioes: "north-america/us-northeast north-america/us-midwest" }
+          - { nome: us-sul, paises: "US", regioes: "north-america/us-south" }
+          - { nome: us-oeste, paises: "US", regioes: "north-america/us-west north-america/us-pacific" }
+          - { nome: canada, paises: "CA", regioes: "north-america/canada/alberta north-america/canada/british-columbia north-america/canada/manitoba north-america/canada/new-brunswick north-america/canada/newfoundland-and-labrador north-america/canada/northwest-territories north-america/canada/nova-scotia north-america/canada/nunavut north-america/canada/ontario north-america/canada/prince-edward-island north-america/canada/quebec north-america/canada/saskatchewan north-america/canada/yukon" }
+          - { nome: mexico-caraibas, paises: "MX GT BZ SV HN NI CR PA CU HT DO JM BS", regioes: "north-america/mexico central-america/belize central-america/guatemala central-america/el-salvador central-america/honduras central-america/nicaragua central-america/costa-rica central-america/panama central-america/cuba central-america/haiti-and-domrep central-america/jamaica central-america/bahamas" }
+          - { nome: brasil, paises: "BR", regioes: "south-america/brazil" }
+          - { nome: america-sul, paises: "AR CL UY PY BO PE EC CO VE GY SR", regioes: "south-america/argentina south-america/chile south-america/uruguay south-america/paraguay south-america/bolivia south-america/peru south-america/ecuador south-america/colombia south-america/venezuela south-america/guyana south-america/suriname" }
+          - { nome: ilhas-pacifico-stp, paises: "KI MH FM NR PW TV ST", regioes: "australia-oceania/kiribati australia-oceania/marshall-islands australia-oceania/micronesia australia-oceania/nauru australia-oceania/palau australia-oceania/tuvalu africa/sao-tome-and-principe" }
+          - { nome: caraibas-leste, paises: "AG BB DM GD KN LC VC TT", regioes: "", bbox: "AG:16.9,-62.4,17.8,-61.6 BB:13.0,-59.7,13.4,-59.4 DM:15.2,-61.5,15.7,-61.2 GD:11.9,-61.85,12.55,-61.4 KN:17.0,-62.9,17.5,-62.5 LC:13.7,-61.1,14.2,-60.85 VC:12.5,-61.5,13.4,-61.1 TT:10.0,-61.95,11.4,-60.45" }
+    steps:
+      - name: Decidir se este grupo corre
+        id: dec
+        run: |
+          G="${{ inputs.grupos }}"
+          if [ "$G" = "todos" ] || echo ",$G," | grep -q ",${{ matrix.nome }},"; then echo run=1 >> $GITHUB_OUTPUT; else echo run=0 >> $GITHUB_OUTPUT; fi
+      - if: steps.dec.outputs.run == '1'
+        uses: actions/checkout@v4
+        with: { ref: main }
+      - if: steps.dec.outputs.run == '1'
+        uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - if: steps.dec.outputs.run == '1'
+        run: pip install numpy scipy
+      - name: Libertar espaço em disco
+        if: steps.dec.outputs.run == '1'
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h / | tail -1; free -g | sed -n 2p; nproc
+      - name: Descarregar OpenStreetMap (Geofabrik)
+        if: steps.dec.outputs.run == '1'
+        run: |
+          mkdir -p vh
+          for r in ${{ matrix.regioes }}; do curl -fL --retry 6 --retry-delay 15 --retry-all-errors -sS -o vh/$(basename $r).osm.pbf https://download.geofabrik.de/$r-latest.osm.pbf || { echo "FALTA REGIAO: $r (nome errado no Geofabrik?)"; rm -f vh/$(basename $r).osm.pbf; curl -sS https://download.geofabrik.de/index-v1-nogeom.json | python3 -c "import json,sys; p='$(dirname $r | xargs basename)'; print('ids com pai', p, ':', [f['properties']['id'] for f in json.load(sys.stdin)['features'] if f['properties'].get('parent')==p])" || true; }; done
+          ls -la vh; chmod -R 777 vh; df -h / | tail -1
+      - name: Descarregar ruas das ilhas sem extrato (Overpass)
+        if: steps.dec.outputs.run == '1' && matrix.bbox
+        run: |
+          sudo apt-get install -y -qq osmium-tool > /dev/null
+          mkdir -p vh
+          for b in ${{ matrix.bbox }}; do
+            cc=${b%%:*}; box=${b#*:}
+            ok=0
+            for srv in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter https://maps.mail.ru/osm/tools/overpass/api/interpreter; do
+              code=$(curl -sS -A "PassosPeloMundo-build/1.0 (github actions)" --max-time 300 --data-urlencode "data=[out:xml][timeout:250];(way[\"highway\"]($box););(._;>;);out;" -o vh/$cc.osm -w "%{http_code}" $srv || true)
+              sz=$(stat -c%s vh/$cc.osm 2>/dev/null || echo 0)
+              echo "$cc $srv -> http $code, $sz bytes"
+              if [ "$code" = "200" ] && [ "$sz" -gt 2000 ] && ! grep -q "<remark>" vh/$cc.osm; then ok=1; break; fi
+              sleep 5
+            done
+            if [ $ok = 1 ]; then osmium cat vh/$cc.osm -o vh/$cc.osm.pbf --overwrite && echo "$cc: $(du -h vh/$cc.osm.pbf | cut -f1)"; else echo "FALHOU Overpass para $cc"; fi
+            rm -f vh/$cc.osm
+          done
+          ls -la vh; chmod -R 777 vh
+      - name: Construir o grafo do Valhalla
+        if: steps.dec.outputs.run == '1'
+        run: |
+          IMG=ghcr.io/valhalla/valhalla:latest
+          EXTRA=""
+          # zonas muito densas (delta do Rio das Pérolas) rebentam o limite de arestas por bloco: só ruas de peões
+          if [ "${{ matrix.nome }}" = "asia-china-leste" ] || [ "${{ matrix.nome }}" = "asia-china-oeste" ]; then EXTRA="--mjolnir-include-driving False --mjolnir-include-bicycle False"; fi
+          docker run --rm -u root -v $PWD/vh:/data $IMG bash -c "valhalla_build_config --mjolnir-tile-dir /data/tiles --mjolnir-concurrency 4 --service-limits-pedestrian-max-distance 400000 $EXTRA > /data/valhalla.json && valhalla_build_tiles -c /data/valhalla.json /data/*.osm.pbf" > build.log 2>&1 || (tail -60 build.log; exit 1)
+          tail -3 build.log; du -sh vh/tiles; rm -f vh/*.osm.pbf; df -h / | tail -1
+      - name: Arrancar o Valhalla
+        if: steps.dec.outputs.run == '1'
+        run: |
+          docker run -d --name vh -u root -p 8002:8002 -v $PWD/vh:/data ghcr.io/valhalla/valhalla:latest valhalla_service /data/valhalla.json 4
+          for i in $(seq 1 90); do curl -fs localhost:8002/status && break; sleep 2; done; echo
+          curl -fs localhost:8002/status > /dev/null || (docker logs vh | tail -40; exit 1)
+      - name: Calcular etapas do grupo
+        if: steps.dec.outputs.run == '1'
+        env:
+          PAISES: ${{ matrix.paises }}
+          MODO: local
+          MAX_KM: ${{ inputs.max_km }}
+          FERRY_MAX_KM: ${{ inputs.barco_max_km }}
+        run: python tools/build_stages.py
+      - name: Guardar no repositório
+        if: steps.dec.outputs.run == '1'
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/etapas
+          git diff --cached --quiet || git commit -m "Etapas a pé: grupo ${{ matrix.nome }}"
+          git pull --rebase -q origin main
+          git push
+
+  fronteiras:
+    needs: grupo
+    if: always() && inputs.fronteiras
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install numpy scipy
+      - name: Calcular ligações entre grupos (servidor de demonstração)
+        env:
+          PAISES: ""
+          MODO: demo
+          MAX_DEMO: "12000"
+          FORCAR: ${{ inputs.forcar }}
+          MAX_KM: ${{ inputs.max_km }}
+        run: python tools/build_stages.py
+      - name: Guardar no repositório
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/etapas
+          git diff --cached --quiet || git commit -m "Etapas a pé: fronteiras entre grupos"
+          git pull --rebase -q origin main
+          git push
